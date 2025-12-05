@@ -65,13 +65,7 @@ python src/main.py \
 ```
 Example - analyze sample data:
 ```
-python src/main.py --input-dir data/q_trimmed --reference data/sequences.fa
-```
-Preprocessing (if needed)
-
-If your FASTQ files have mismatched read/quality string lengths:
-```
-python src/quality_trim_preprocess.py input.fq output.fq
+python src/main.py --input-dir {fastq_directory} --reference {reference_sequences.fa}
 ```
 
 ## Output
@@ -108,8 +102,8 @@ Results are written to the results/ directory (or as specified by --results-dir)
 
 The SpCas9 cut site is defined as 3 bp upstream of the PAM:
 ```
-AGAAGTATATCCCGCAATGA AGG
-                ^^   (cut site, 3bp upstream of PAM)
+TCCAGCACCTCTGAGCACAGT NGG
+                 ^^   (cut site, 3bp upstream of PAM)
 ```
 
 ## Results Interpretation
@@ -123,22 +117,12 @@ For detailed methodology and interpretation of results, see report.md.
 ## Project Structure
 ```
 amplicon-sequencing-CRISPR-offtarget/
-├── README.md                      # This file
-├── report.md                      # Detailed analysis report
-├── requirements.txt               # Python dependencies
+|── README.md                      # T
+|─ ─requirements.ttd              ## Python dependencies
 ├── .gitignore                     # Git ignore patterns
-├── src/                           # Source code
+├── src/                        # Source code
 │   ├── main.py                    # Main analysis pipeline
-│   ├── quality_trim_preprocess.py # FASTQ preprocessing utility
-│   └── qc.py                      # Quality control validation
-├── data/                          # Input data
-│   ├── sequences.fa               # Reference sequences
-│   ├── raw/                       # Raw FASTQ files
-│   ├── q_trimmed/                 # Preprocessed FASTQ files
-│   └── fastp/                     # fastp QC reports
-└── results/                       # Analysis outputs
-    ├── {sample_name}/             # Per-sample results
-    └── *_all_samples.*            # Aggregated results
+│   ├ quality_trim_preprocess.py # FASTQ preprocessing utility
 ```
 
 ## Algorithm Details
@@ -163,7 +147,3 @@ When multiple equally-scoring alignments exist, the algorithm selects the alignm
 * Substitutions near the cut site are not included in editing rates (may slightly underestimate true editing)
 * Assumes single cut site per amplicon
 * Designed for amplicon sequencing, not genome-wide off-target detection
-
-
-*Note:
-README documentation prepared with assistance from Claude AI and reviewed by the author.
