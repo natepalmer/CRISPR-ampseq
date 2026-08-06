@@ -2,20 +2,21 @@
 
 A Python pipeline for detecting and quantifying off-target CRISPR editing events from amplicon sequencing data. This project analyzes Cas9-treated and control samples to identify indels characteristic of CRISPR-induced double-strand breaks repaired by NHEJ (Non-Homologous End Joining).
 
-### Key Features
+## Key Features
 
 - **Sensitive detection**: Identifies low-frequency editing events
 - **Robust alignment**: Uses Needleman-Wunsch algorithm optimized for indel detection
 - **Editing classification**: Categorizes reads as Unedited, NHEJ-edited, or Other
 - **Detailed reporting**: Generates per-sample and aggregated results with visualizations
-- **Quality control**: Integrates fastp for read quality assessment
+- **Quality control**: Works with fastp-preprocessed reads; includes a utility to repair
+  FASTQ records whose quality string is longer than the read sequence
 
 ## Installation
 
 ### Requirements
 
 * Python 3.7+
-* fastp: (optional, for quality control)
+* fastp: (optional, for read quality trimming prior to running the pipeline)
 * numpy: Numerical operations
 * pandas: Data manipulation and analysis
 * matplotlib: Visualization
@@ -26,8 +27,8 @@ A Python pipeline for detecting and quantifying off-target CRISPR editing events
 
 ```bash
 # Clone the repository
-git clone https://github.com/natepalmer/amplicon-sequencing-CRISPR-offtarget.git
-cd amplicon-sequencing-CRISPR-offtarget
+git clone https://github.com/natepalmer/CRISPR-ampseq.git
+cd CRISPR-ampseq
 
 # Install Python dependencies
 pip install -r requirements.txt
@@ -47,25 +48,37 @@ The pipeline requires:
    * Reference amplicon sequence (header: >Reference)
    * gRNA spacer sequence (header: >Spacer)
 
-## Running the Analysis
+### Running the Analysis
 
-### Basic command:
+Basic command:
 
-```
+```bash
 python src/main.py --input-dir <fastq_directory> --reference <reference_file>
 ```
 Command-line options:
+
+| Option | Description |
+| --- | --- |
+| `--input-dir <directory>` | Directory containing FASTQ files (required) |
+| `--reference <file>` | Reference FASTA file (required) |
+| `--pattern <glob>` | File pattern to match (default: `*.fq`) |
+| `--window-size <int>` | Alignment window half-width around the cut site, in bp (default: 20, i.e. +/- 20 bp) |
+| `--results-dir <directory>` | Output directory (default: `results`) |
+
+Example:
+```bash
+python src/main.py --input-dir data/fastq --reference data/reference_sequences.fa
 ```
-python src/main.py \
-  --input-dir <directory>      # Directory containing FASTQ files (required)
-  --reference <file>           # Reference FASTA file (required)
-  --pattern <glob>             # File pattern to match (default: *.fq)
-  --window-size <int>          # Alignment window around cut site in bp (default: +/- 20)
-  --results-dir <directory>    # Output directory (default: results)
-```
-Example - analyze sample data:
-```
-python src/main.py --input-dir {fastq_directory} --reference {reference_sequences.fa}
+
+Sample files are grouped for plotting by filename: names containing `treated` or
+`control` are collected into the corresponding indel distribution plot.
+
+### FASTQ preprocessing
+
+If a FASTQ file has quality strings longer than their read sequences, repair it first:
+
+```bash
+python src/quality_trim_preprocess.py <input.fq> <output.fq>
 ```
 
 ## Output
@@ -91,20 +104,22 @@ Results are written to the results/ directory (or as specified by --results-dir)
 1. Load reference sequences: Parse reference amplicon and gRNA spacer
 2. Determine cut site: Calculate SpCas9 cut position (3 bp upstream of PAM)
 3. Align reads: Needleman-Wunsch global alignment with parameters optimized for indels
-4. Extract quantification window: Focus analysis on ±20bp around the cut site
+4. Extract quantification window: Focus analysis on ±`--window-size` bp (default 20) around the cut site
 5. Classify alignments:
     * Unedited: Perfect match to reference
-    * NHEJ edited: Indels within ±2bp of cut site   
-    * Other: Substitutions or indels distant from cut site
+    * NHEJ edited: Indels within ±2bp of cut site
+    * Other: Substitutions, or indels farther than 2bp from the cut site
 6. Generate reports: Per-sample and aggregated statistics with visualizations
 
 ### Cut Site Determination
 
-The SpCas9 cut site is defined as 3 bp upstream of the PAM:
+The SpCas9 blunt cut falls between the 3rd and 4th bp upstream of the PAM:
 ```
-TCCAGCACCTCTGAGCACAGT NGG
-                 ^^   (cut site, 3bp upstream of PAM)
+TCCAGCACCTCTGAGCAC / AGT NGG
+                   ^         (blunt cut, 3 bp upstream of the PAM)
 ```
+This assumes a gapless alignment between the cut site and the PAM, which is
+required for Cas9 activity.
 
 ## Results Interpretation
 
@@ -112,17 +127,14 @@ TCCAGCACCTCTGAGCACAGT NGG
 * Background rate: Control samples establish baseline sequencing error/natural variation
 * Editing enrichment: Difference between treated and control groups indicates off-target activity
 
-For detailed methodology and interpretation of results, see report.md.
-
 ## Project Structure
 ```
-amplicon-sequencing-CRISPR-offtarget/
-|── README.md                      # T
-|─ ─requirements.ttd              ## Python dependencies
-├── .gitignore                     # Git ignore patterns
-├── src/                        # Source code
-│   ├── main.py                    # Main analysis pipeline
-│   ├ quality_trim_preprocess.py # FASTQ preprocessing utility
+CRISPR-ampseq/
+├── README.md                       # This file
+├── requirements.txt                # Python dependencies
+└── src/                            # Source code
+    ├── main.py                     # Main analysis pipeline
+    └── quality_trim_preprocess.py  # FASTQ preprocessing utility
 ```
 
 ## Algorithm Details
@@ -135,7 +147,8 @@ The pipeline uses Needleman-Wunsch global alignment with parameters optimized fo
 * Mismatch score: -0.8
 * Gap opening penalty: -5
 * Gap extension penalty: -0.2
-* End gap penalty: 0 (allows partial alignments)
+* Query end gap score: 0 (reads shorter than the amplicon are not penalized for
+  unaligned reference ends)
 
 ### Alignment Selection
 
